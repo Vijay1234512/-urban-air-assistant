@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1120" media="(prefers-color-scheme: dark)">
+<title>Urban Air</title>
+<!--ADS_HEAD-->
+<style>
+  :root { --c1: #64748B; --c2: #334155; --ink: #0F172A; --muted: #64748B; --line: #E2E8F0; --soft: #F1F5F9; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #F8FAFC; color: var(--ink); -webkit-font-smoothing: antialiased;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+
+  .wrap { max-width: 480px; margin: 0 auto; padding: 12px 16px 32px; }
+  .pins { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
+  .pin { padding: 7px 14px; border-radius: 99px; font-size: 14px; background: #fff; border: 1px solid var(--line); }
+  .pin.on { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+
+  .hero { text-align: center; color: #fff; border-radius: 26px; padding: 22px 20px 20px; margin-bottom: 12px;
+    background: radial-gradient(120% 90% at 50% 0%, var(--c1), var(--c2) 65%); box-shadow: 0 8px 24px -12px var(--c2); transition: background .5s; }
+  .place { font-size: 24px; font-weight: 600; }
+  .num { font-size: 96px; font-weight: 200; line-height: 1; letter-spacing: -3px; margin: 4px 0 0; }
+  .band { font-size: 22px; font-weight: 700; }
+  .msg { font-size: 17px; margin: 6px auto 0; max-width: 320px; }
+  .scale { position: relative; height: 6px; border-radius: 6px; margin: 18px auto 8px; max-width: 260px;
+    background: linear-gradient(90deg, #16A34A 0 10%, #65A30D 10% 20%, #CA8A04 20% 40%, #EA580C 40% 60%, #DC2626 60% 80%, #9F1239 80%);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
+  .scale i { position: absolute; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    border: 3px solid var(--c2); transform: translateX(-50%); transition: left .5s; }
+  .cause { font-size: 14px; opacity: .9; }
+  .hero { position: relative; }
+  .share { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.18); display: grid; place-items: center; }
+  .pills { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+  .fresh { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px;
+    background: rgba(0,0,0,.18); padding: 4px 10px; border-radius: 99px; }
+  .fresh b { font-weight: 600; }
+  .fresh i { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; }
+  .fresh.old i { background: #FBBF24; }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 14px 16px; margin-bottom: 12px; }
+  .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+
+  .best { font-size: 15px; color: var(--muted); margin-bottom: 10px; }
+  .best b { font-size: 22px; display: block; color: var(--ink); }
+  .best b::first-letter { text-transform: uppercase; }
+  .hours { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 -6px; }
+  .hours::-webkit-scrollbar { display: none; }
+  .h { flex: 0 0 54px; text-align: center; padding: 8px 0; border-radius: 14px; font-size: 13px; color: var(--muted); }
+  .h.win { background: #ECFDF5; color: #047857; }
+  .h .dot { width: 14px; height: 14px; border-radius: 50%; margin: 8px auto; }
+  .h b { font-size: 16px; font-weight: 600; color: var(--ink); }
+
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--soft); border-radius: 12px; padding: 3px; margin-bottom: 4px; }
+  .seg button { padding: 7px; border-radius: 9px; font-size: 15px; color: var(--muted); }
+  .seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+  .tip { display: flex; align-items: center; gap: 14px; padding: 12px 2px; font-size: 17px; }
+  .tip + .tip { border-top: 1px solid var(--line); }
+  .tip span { font-size: 26px; width: 32px; text-align: center; }
+  .ai { font-size: 12px; color: var(--muted); text-align: right; margin-top: 6px; }
+  .sp { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 12px;
+    border-radius: 14px; border: 1px solid var(--line); font-size: 15px; color: var(--ink); text-decoration: none; }
+  .sp small { font-size: 11px; color: var(--muted); }
+  a.sp span:last-child { color: #2563EB; font-weight: 600; white-space: nowrap; }
+  .ask form { display: flex; gap: 8px; }
+  .ask input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+  .ask form button { padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 600; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chips button { font-size: 13px; padding: 5px 10px; border-radius: 99px; background: var(--soft); color: var(--ink); }
+  .answer { margin-top: 10px; font-size: 16px; white-space: pre-line; }
+  .find { display: flex; gap: 6px; max-width: 420px; margin: -4px auto 16px; }
+  .find input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255,255,255,.8); color: var(--ink); }
+  .find button { padding: 9px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; }
+  /* hide Google Translate's own bar and hover popups; our dropdown drives it */
+  .skiptranslate iframe, .goog-te-banner-frame, #goog-gt-tt, .goog-te-balloon-frame { display: none !important; }
+  body { top: 0 !important; }
+  .goog-text-highlight { background: none !important; box-shadow: none !important; }
+  select.pin { font: inherit; font-size: 14px; color: var(--ink); appearance: none; padding-right: 14px; }
+  .src a { color: inherit; }
+
+  .spot { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 17px; }
+  .spot + .spot { border-top: 1px solid var(--line); }
+  .spot b { font-weight: 700; color: #fff; border-radius: 9px; padding: 2px 10px; min-width: 52px; text-align: center; }
+  .spot em { font-style: normal; font-size: 12px; color: #047857; display: block; }
+
+  .src { font-size: 12px; color: var(--muted); text-align: center; margin-top: 12px; }
+  .me { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); margin: 4px 0 8px; }
+  .me button { color: #2563EB; font-weight: 600; font-size: 14px; }
+  .edit { background: var(--soft); border-radius: 14px; padding: 12px; margin-bottom: 8px; }
+  .edit p { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .opts button { font-size: 14px; padding: 6px 12px; border-radius: 99px; background: #fff; border: 1px solid var(--line); }
+  .opts button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .save { width: 100%; padding: 10px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 600; }
+  .imp { display: flex; gap: 14px; padding: 10px 2px; align-items: flex-start; }
+  .imp + .imp { border-top: 1px solid var(--line); }
+  .imp span { font-size: 24px; width: 32px; text-align: center; }
+  .imp small { display: block; color: #047857; font-size: 14px; }
+  .offline { position: fixed; inset: 0; z-index: 10; background: #F8FAFC; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .offline .ic { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; }
+  .offline h1 { font-size: 22px; margin-bottom: 8px; }
+  .offline p { color: var(--muted); max-width: 320px; margin: 0 auto 20px; }
+  .offline button { font-weight: 600; padding: 12px 28px; border-radius: 12px; background: var(--ink); color: #fff; }
+  .hidden { display: none !important; }
+
+  @media (min-width: 900px) {
+    .wrap { max-width: 980px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; padding-top: 24px; }
+    .top { grid-column: 1 / -1; }
+    .left { position: sticky; top: 24px; align-self: start; min-width: 0; }
+    .right { min-width: 0; }
+    .hero { padding: 48px 24px 32px; }
+    .num { font-size: 132px; }
+  }
+
+  /* Theme refresh: page tinted by the current air colour, soft glass cards */
+  body { min-height: 100vh; transition: background .6s;
+    background: radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--c1) 22%, transparent), transparent 70%),
+                radial-gradient(800px 500px at 100% 0%, color-mix(in srgb, var(--c2) 12%, transparent), transparent 70%), #F6F8FB; }
+  .pins { padding: 4px; gap: 4px; width: max-content; margin: 0 auto 16px; border-radius: 99px;
+    background: rgba(255,255,255,.7); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgba(15,23,42,.06); }
+  .pin { border: 0; background: transparent; transition: background .2s, color .2s; }
+  .pin:hover:not(.on) { background: var(--soft); }
+  .hero { border-radius: 30px; overflow: hidden;
+    box-shadow: 0 24px 48px -20px var(--c2), inset 0 1px 0 rgba(255,255,255,.25); }
+  .hero::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 320px; height: 320px; border-radius: 50%;
+    background: rgba(255,255,255,.12); filter: blur(8px); pointer-events: none; }
+  .num { font-weight: 300; text-shadow: 0 4px 24px rgba(0,0,0,.18); }
+  .fresh, .share { background: rgba(255,255,255,.18); backdrop-filter: blur(6px); }
+  .card { border: 1px solid rgba(255,255,255,.8); border-radius: 24px; padding: 16px 18px;
+    background: rgba(255,255,255,.82); backdrop-filter: blur(12px);
+    box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 30px -12px rgba(15,23,42,.12); transition: transform .2s, box-shadow .2s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 16px 36px -14px rgba(15,23,42,.18); }
+  .label { display: flex; align-items: center; gap: 8px; border-bottom: 0; padding-bottom: 4px; }
+  .label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c1) 25%, transparent); }
+  .h.win { background: color-mix(in srgb, var(--c1) 14%, #fff); color: var(--c2); }
+  .h .dot { box-shadow: 0 0 0 3px rgba(15,23,42,.05); }
+  .tip, .imp { border-radius: 12px; transition: background .2s; }
+  .tip:hover, .imp:hover { background: var(--soft); }
+  .tip span, .imp span { width: 42px; height: 42px; display: grid; place-items: center; font-size: 22px; flex: none;
+    border-radius: 12px; background: var(--soft); }
+  .seg button { transition: background .2s, color .2s; }
+
+  /* Dark mode: follows the phone / computer setting */
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --ink: #E2E8F0; --muted: #94A3B8; --line: #1E293B; --soft: #1E293B; }
+    body { background: radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--c1) 28%, transparent), transparent 70%),
+                       radial-gradient(800px 500px at 100% 0%, color-mix(in srgb, var(--c2) 22%, transparent), transparent 70%), #0B1120; }
+    .pins { background: rgba(15,23,42,.7); box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+    .card { background: rgba(15,23,42,.78); border-color: rgba(148,163,184,.12);
+      box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px -12px rgba(0,0,0,.6); }
+    .card:hover { box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 16px 36px -14px rgba(0,0,0,.7); }
+    .pin.on, .opts button.on, .save, .ask form button, .offline button, .find button { color: #0B1120; }
+    .find input { background: rgba(15,23,42,.7); }
+    .seg button.on, .opts button, .pin { background: #334155; }
+    .pin:not(.on) { background: transparent; }
+    .pin.on, .opts button.on { background: var(--ink); }
+    .h.win { background: color-mix(in srgb, var(--c1) 22%, #0F172A); color: #E2E8F0; }
+    .h .dot { box-shadow: 0 0 0 3px rgba(255,255,255,.06); }
+    .imp small, .spot em { color: #34D399; }
+    .me button, a.sp span:last-child { color: #60A5FA; }
+    .offline { background: #0B1120; }
+  }
+</style>
+</head>
+<body>
+<div class="offline hidden" id="offline"><div>
+  <div class="ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M9.9 5.2A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 3.2-2M12.6 9.6A10 10 0 0 1 19 12.5M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg></div>
+  <h1>No internet connection</h1>
+  <p>Urban Air shows live air quality only. Connect to Wi-Fi or mobile data and the page will reload by itself.</p>
+  <button onclick="loc ? load() : gps()">Try again</button>
+</div></div>
+<div class="wrap">
+  <div class="top">
+    <nav class="pins">
+      <button class="pin" data-pin="gps">My location</button>
+      <button class="pin" data-pin="28.6139,77.2090" data-name="Delhi">Delhi</button>
+      <button class="pin" data-pin="12.9716,77.5946" data-name="Bengaluru">Bengaluru</button>
+      <select class="pin notranslate" id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option>
+        <option value="bn">বাংলা</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="ta">தமிழ்</option>
+        <option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option></select>
+    </nav>
+    <form class="find" id="find"><input id="city" placeholder="Search any city or area, e.g. Chennai" autocomplete="off"><button>Search</button></form>
+  </div>
+
+  <div class="left">
+    <section class="hero">
+      <div class="place" id="place">Finding your location…</div>
+      <div class="num" id="aqi">–</div>
+      <div class="band" id="band"></div>
+      <p class="msg" id="msg"></p>
+      <div class="scale"><i id="marker" style="left:0"></i></div>
+      <p class="cause" id="cause"></p>
+      <div class="pills"><div class="fresh" id="fresh"><i></i><span></span></div><div class="fresh hidden" id="cig"></div></div>
+      <button class="share" id="share" aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
+    </section>
+  </div>
+
+  <div class="right">
+    <section class="card">
+      <div class="label">Best time to go out</div>
+      <p class="best" id="best"></p>
+      <div class="hours" id="hours"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">What to do</div>
+      <div class="me"><span id="meText"></span><button id="meBtn">Edit</button></div>
+      <div class="edit hidden" id="edit">
+        <p>Who lives with you?</p>
+        <div class="opts" data-k="who" data-multi="1"><button data-v="kids">Kids</button><button data-v="elderly">Elderly</button><button data-v="asthma">Asthma</button><button data-v="pregnant">Pregnant</button></div>
+        <p>How do you travel?</p>
+        <div class="opts" data-k="commute"><button data-v="car">Car</button><button data-v="bike">Bike</button><button data-v="transit">Metro / bus</button><button data-v="walk">Walk / cycle</button><button data-v="wfh">Work from home</button></div>
+        <p>What do you cook or heat with?</p>
+        <div class="opts" data-k="fuel"><button data-v="clean">Gas / electric</button><button data-v="solid">Wood / coal</button></div>
+        <button class="save" id="saveMe">Save</button>
+      </div>
+      <div class="seg" id="seg">
+        <button data-env="home" class="on">Home</button>
+        <button data-env="work">Work</button>
+        <button data-env="outside">Outside</button>
+      </div>
+      <div id="tips"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Your choices, your impact</div>
+      <div id="impact"></div>
+    </section>
+
+    <section class="card ask">
+      <div class="label">Ask about the air ✨</div>
+      <form id="askForm"><input id="q" maxlength="200" placeholder="Can my kids play outside today?" autocomplete="off"><button>Ask</button></form>
+      <div class="chips" id="chips">
+        <button>Is it safe to go jogging?</button><button>Should I open windows?</button><button>Why is the air bad?</button>
+      </div>
+      <p class="answer" id="answer"></p>
+    </section>
+    <section class="card ask">
+      <div class="label">Plan my day ✨</div>
+      <form id="dayForm"><input id="day" maxlength="300" placeholder="Run at 7 am, school pickup 3 pm, market 6 pm" autocomplete="off"><button>Plan</button></form>
+      <p class="answer" id="dayOut"></p>
+    </section>
+
+    <section class="card" id="spotsCard">
+      <div class="label" id="spotsTitle">Around the city</div>
+      <div id="spots"></div>
+    </section>
+
+    <!--AD-->
+    <p class="src"><span id="src"></span> · <a href="/static/privacy.html">Privacy</a></p>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let loc = null, place = "home", air = null, req = 0, timer, aiTry = 0;
+const NAMES = { kids: "Kids", elderly: "Elderly", asthma: "Asthma", pregnant: "Pregnant", car: "Car", bike: "Bike",
+  transit: "Metro / bus", walk: "Walk / cycle", wfh: "Work from home", clean: "Gas / electric", solid: "Wood / coal" };
+let me = { who: [], commute: "", fuel: "" };
+try { me = { ...me, ...JSON.parse(localStorage.getItem("ua-home") || "{}") }; } catch {}
+// AI writes once in English; Google's website translator translates the whole page in the browser (instant, no new AI call).
+// Old way, kept for reference: Gemini rewrote everything per language (2-9 s per switch).
+// const P = () => encodeURIComponent(`${me.who.join(",")};${me.commute};${me.fuel}`) + `&l=${$("lang").value}`;
+const P = () => encodeURIComponent(`${me.who.join(",")};${me.commute};${me.fuel}`);
+let story = null;
+$("lang").value = (document.cookie.match(/googtrans=\/en\/(\w+)/) || [])[1] || "en";
+function setLang(l, tries = 0) {
+  if (l === "en") {  // back to the original page: clear Google's cookie and reload
+    document.cookie = "googtrans=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = `googtrans=; path=/; domain=${location.hostname}; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    return location.reload();
+  }
+  const c = document.querySelector(".goog-te-combo");
+  if (!c) return tries < 20 && setTimeout(() => setLang(l, tries + 1), 300);  // translator still loading
+  c.value = l; c.dispatchEvent(new Event("change"));
+}
+$("lang").onchange = () => setLang($("lang").value);
+function gtInit() {
+  new google.translate.TranslateElement({ pageLanguage: "en", includedLanguages: "hi,bn,mr,gu,ta,te,kn,ml", autoDisplay: false }, "gt");
+}
+
+async function load() {
+  const id = ++req;
+  $("place").textContent = loc.name;
+  try {
+    const r = await fetch(`/api/air?lat=${loc.lat}&lon=${loc.lon}&p=${P()}`), a = await r.json().catch(() => ({}));
+    if (id !== req) return;
+    if (!r.ok) throw new Error(a.error || "Live air data is not available right now.");
+    $("offline").classList.add("hidden");
+    air = a; render(); clearTimeout(timer);
+    // AI tips still being written: ask again soon (data is cached, so this is instant), up to ~30 s
+    aiTry = a.ai_pending && aiTry < 10 ? aiTry + 1 : 0;
+    timer = setTimeout(() => !document.hidden && load(), aiTry ? 3000 : a.refresh_s * 1000);
+  } catch (e) {
+    if (id !== req) return;
+    air = null;
+    if (!navigator.onLine || e instanceof TypeError) return $("offline").classList.remove("hidden");
+    document.querySelector(".right").classList.add("hidden");
+    const s = document.documentElement.style; s.setProperty("--c1", "#64748B"); s.setProperty("--c2", "#334155");
+    $("cause").textContent = ""; $("fresh").classList.add("hidden");
+    $("aqi").textContent = "–"; $("band").textContent = "Can't load live data";
+    $("msg").textContent = navigator.onLine ? e.message : "No internet connection. Please reconnect and try again.";
+    clearTimeout(timer); timer = setTimeout(() => !document.hidden && load(), 60000); // retry every minute
+  }
+}
+
+function ago(ts) {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+  return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
+}
+
+function render() {
+  const a = air, s = document.documentElement.style, src = a.source;
+  document.querySelector(".right").classList.remove("hidden");
+  s.setProperty("--c1", a.band.bg); s.setProperty("--c2", a.band.deep);
+  if (loc.name === "My location") $("place").textContent = a.city ? `Near you, ${a.city}` : "Your area";
+  $("aqi").textContent = a.aqi;
+  $("band").textContent = a.band.label;
+  $("msg").textContent = a.plan.summary;
+  $("marker").style.left = Math.min(100, a.aqi / 5) + "%";
+  $("cause").textContent = `Main cause: ${a.main.name}, ${a.main.times}× the safe level`;
+  $("cig").classList.toggle("hidden", !a.cigs);
+  $("cig").innerHTML = a.cigs >= 1 ? `🚬 Like smoking <b>${Math.round(a.cigs)}</b> cigarette${Math.round(a.cigs) > 1 ? "s" : ""} today` : "🚬 Less than 1 cigarette today";
+  $("impact").innerHTML = a.impact.map(x => `<div class="imp"><span>${x.icon}</span><div>${esc(x.text)}<small>${esc(x.why)}</small></div></div>`).join("");
+  $("fresh").classList.remove("hidden");
+  $("fresh").classList.toggle("old", !src.ts || Date.now() / 1000 - src.ts > 75 * 60);
+  // station on the card: each place uses its own nearest CPCB station, so two spots in one city can differ
+  $("fresh").querySelector("span").textContent = `${src.station} station, ${src.km} km · updated ${ago(src.ts)}`;
+  $("src").textContent = `CPCB station ${src.station}, ${src.km} km away · official 24-hour average, updated hourly`
+    + " · hourly strip is a forecast (Open-Meteo, matched to this station)";
+
+  const w = a.window;
+  $("best").innerHTML = w ? `<b>${esc(w.text)}</b>${w.cleaner_pct > 0 ? `Air is ${w.cleaner_pct}% cleaner than at its worst.` : ""}` : "No forecast right now.";
+  $("hours").innerHTML = a.hourly.map(h => `<div class="h ${h.win ? "win" : ""}">${h.label}
+    <div class="dot" style="background:${h.color}"></div><b>${h.aqi}</b></div>`).join("");
+
+  const row = (x, note) => `<div class="spot"><span>${esc(x.name)}${note ? `<em>${note}</em>` : ""}</span>
+    <b style="background:${x.color}">${x.aqi}</b></div>`;
+  $("spotsCard").classList.toggle("hidden", !a.dirtiest.length);
+  $("spotsTitle").textContent = a.city ? `Around ${a.city}` : "Around you";
+  $("spots").innerHTML = a.dirtiest.map(x => row(x)).join("") + (a.cleanest ? row(a.cleanest, "Cleanest area") : "");
+  tips();
+  story = null; // AI share message, fetched now so the share sheet opens instantly on tap
+  if (a.ai) ai("story", "share").then(t => air === a && (story = t)).catch(() => {});
+}
+
+function tips() {
+  const a = air, p = a.products && a.products[place];
+  const prod = !p ? "" : p.url
+    ? `<a class="sp" href="${esc(p.url)}" target="_blank" rel="${p.sponsored ? "sponsored " : ""}noopener"><span>🛒 ${esc(p.name)}<small><br>${p.sponsored ? "Sponsored · we may earn a commission" : "Helpful today · compare on Amazon"}</small></span><span>Shop</span></a>`
+    : `<div class="sp"><span>Helpful today: ${esc(p.name)}</span></div>`;
+  $("tips").innerHTML = a.plan[place].map(x => `<div class="tip"><span>${esc(x.icon)}</span>${esc(x.text)}</div>`).join("") + prod
+    + (a.ai ? `<p class="ai">✨ Personalised by Gemini from live data</p>` : "");
+}
+
+async function ai(mode, q) {
+  const r = await fetch(`/api/ask?p=${P()}`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode, q, lat: loc.lat, lon: loc.lon }) });
+  return (await r.json()).answer;
+}
+async function ask(q, mode = "ask", out = "answer") {
+  if (!q || !loc) return;
+  $(out).textContent = "Thinking…";
+  try { $(out).textContent = await ai(mode, q); } catch { $(out).textContent = "No internet connection. Please try again."; }
+}
+
+function showMe() {
+  const parts = [...me.who, me.commute, me.fuel].filter(Boolean).map(k => NAMES[k]);
+  $("meText").textContent = parts.length ? `For your home: ${parts.join(" · ")}` : "Tell us about your home for better tips";
+  $("meBtn").textContent = parts.length ? "Edit" : "Set up";
+  document.querySelectorAll(".opts").forEach(g => g.querySelectorAll("button").forEach(b =>
+    b.classList.toggle("on", g.dataset.multi ? me.who.includes(b.dataset.v) : me[g.dataset.k] === b.dataset.v)));
+}
+$("meBtn").onclick = () => $("edit").classList.toggle("hidden");
+document.querySelectorAll(".opts").forEach(g => g.onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  if (g.dataset.multi) me.who = me.who.includes(v) ? me.who.filter(x => x !== v) : [...me.who, v];
+  else me[g.dataset.k] = me[g.dataset.k] === v ? "" : v;
+  showMe();
+});
+$("saveMe").onclick = () => {
+  try { localStorage.setItem("ua-home", JSON.stringify(me)); } catch {}
+  $("edit").classList.add("hidden"); showMe(); if (loc) load();
+};
+showMe();
+
+$("share").onclick = async () => {
+  if (!air) return;
+  const text = story ? story + "\n" : `${$("place").textContent} air: ${air.aqi} (${air.band.label})` + (air.cigs >= 1 ? `, like smoking ${Math.round(air.cigs)} cigarettes today` : "")
+    + (air.window ? `. Best time to go out: ${air.window.text}.` : ".") + " Check your area:";
+  try { if (navigator.share) return await navigator.share({ text, url: location.origin }); } catch { return; }
+  open(`https://wa.me/?text=${encodeURIComponent(text + " " + location.origin)}`, "_blank");
+};
+
+$("askForm").onsubmit = e => { e.preventDefault(); ask($("q").value.trim()); };
+$("chips").onclick = e => e.target.tagName === "BUTTON" && ask($("q").value = e.target.textContent);
+$("dayForm").onsubmit = e => { e.preventDefault(); ask($("day").value.trim(), "day", "dayOut"); };
+$("find").onsubmit = async e => { // any Indian city / area, via Open-Meteo's free geocoder (no key)
+  e.preventDefault();
+  const name = $("city").value.trim(); if (!name) return;
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&countryCode=IN&name=${encodeURIComponent(name)}`);
+    const g = ((await r.json()).results || [])[0];
+    if (!g) return alert(`"${name}" not found in India. Try a nearby city name.`);
+    loc = { lat: +g.latitude.toFixed(3), lon: +g.longitude.toFixed(3), name: g.name }; pick(""); $("answer").textContent = ""; load();
+  } catch { alert("Search needs an internet connection."); }
+};
+
+$("seg").onclick = e => {
+  const b = e.target.closest("button"); if (!b || !air) return;
+  place = b.dataset.env;
+  document.querySelectorAll("#seg button").forEach(x => x.classList.toggle("on", x === b));
+  tips();
+};
+
+function pick(key) { document.querySelectorAll(".pin").forEach(b => b.classList.toggle("on", b.dataset.pin === key)); }
+
+document.querySelectorAll(".pin[data-pin]").forEach(b => b.onclick = () => {
+  if (b.dataset.pin === "gps") return gps();
+  const [lat, lon] = b.dataset.pin.split(",").map(Number);
+  loc = { lat, lon, name: b.dataset.name }; pick(b.dataset.pin); $("answer").textContent = ""; load();
+});
+
+function fallback() {
+  if (loc) return $("src").textContent = "Location is off. Turn it on in your browser settings to see your area.";
+  loc = { lat: 28.6139, lon: 77.2090, name: "Delhi" }; pick("28.6139,77.2090"); load();
+}
+
+function gps() {
+  if (!navigator.geolocation) return fallback();
+  navigator.geolocation.getCurrentPosition(p => {
+    loc = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: "My location" };
+    pick("gps"); $("answer").textContent = ""; load();
+  }, fallback, { timeout: 8000, maximumAge: 600000 }); // reuse a fix from the last 10 min: instant on refresh
+}
+
+window.addEventListener("online", () => loc ? load() : gps());
+window.addEventListener("offline", () => $("offline").classList.remove("hidden"));
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if (!navigator.onLine) $("offline").classList.remove("hidden");
+document.addEventListener("visibilitychange", () => !document.hidden && loc && load());
+gps();
+</script>
+<div id="gt" style="display:none"></div>
+<script src="https://translate.google.com/translate_a/element.js?cb=gtInit" async></script>
+</body>
+</html>
