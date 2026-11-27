@@ -1,6 +1,7 @@
 import json
 import math
 import os
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
@@ -43,6 +44,7 @@ MODES = {
 
 app = Flask(__name__, static_folder="static")
 _cache = {}
+_pending = set()  # AI plans being written in the background
 
 
 def cached(key, ttl, fn):
@@ -52,7 +54,10 @@ def cached(key, ttl, fn):
     value = fn()
     if value is not None:
         if len(_cache) > 2000:
+            cpcb = _cache.get("cpcb")
             _cache.clear()
+            if cpcb:  # keep the shared station data
+                _cache["cpcb"] = cpcb
         _cache[key] = (time.time(), value)
     return value
 
@@ -81,13 +86,13 @@ def cpcb_stations():
     if not DATA_GOV_KEY:
         return []
     rows = []
-    for page in range(10):
-        r = requests.get(CPCB_URL, params={"api-key": DATA_GOV_KEY, "format": "json", "limit": 1000,
-                                           "offset": page * 1000}, timeout=30,  # data.gov.in is often slow
+    for page in range(3):  # ~4000 rows: one 5000-row request (3.5 s) beats four 1000-row ones (~10 s)
+        r = requests.get(CPCB_URL, params={"api-key": DATA_GOV_KEY, "format": "json", "limit": 5000,
+                                           "offset": page * 5000}, timeout=30,  # data.gov.in is often slow
                          headers={"User-Agent": "UrbanAir/1.0"})  # it stalls on the default python-requests agent
         r.raise_for_status()
         rows += r.json().get("records", [])
-        if len(rows) < (page + 1) * 1000:
+        if len(rows) < (page + 1) * 5000:
             break
     stations = {}
     for r in rows:
@@ -103,6 +108,15 @@ def cpcb_stations():
             s["values"][CPCB_IDS[r["pollutant_id"]]] = naqi.concentration(CPCB_IDS[r["pollutant_id"]], value)
     out = [{**s, **naqi.summarize(s["values"])} for s in stations.values()]
     return [s for s in out if s["aqi"] is not None]
+
+
+def keep_cpcb_fresh():
+    """Refresh CPCB data in the background, so no user ever waits for data.gov.in."""
+    while True:
+        stations = safe(cpcb_stations)
+        if stations:
+            _cache["cpcb"] = (time.time(), stations)
+        time.sleep(REFRESH_S - 60 if stations else 30)
 
 
 def model_air(lat, lon):
@@ -178,9 +192,10 @@ def build_air(lat, lon):
 # ---------- Gemini: plan + ask, always grounded on the live facts above
 
 def gemini(prompt, as_json=True):
-    cfg = {"temperature": 0.3, **({"responseMimeType": "application/json"} if as_json else {})}
+    cfg = {"temperature": 0.3, "thinkingConfig": {"thinkingLevel": "minimal"},  # short tips need no deep thinking: ~10x faster
+           **({"responseMimeType": "application/json"} if as_json else {})}
     r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-                      headers={"x-goog-api-key": GEMINI_KEY}, timeout=25,
+                      headers={"x-goog-api-key": GEMINI_KEY}, timeout=20,  # tips run in the background now
                       json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": cfg})
     r.raise_for_status()
     text = r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -239,7 +254,9 @@ def rule_plan(a, me):
 
 def product(place):
     name = PRODUCTS[place]
-    return {"name": name, "url": f"https://www.amazon.in/s?k={quote_plus(name)}&tag={AMAZON_TAG}" if AMAZON_TAG else None}
+    # Amazon search link always; the affiliate tag (income) is added only when AMAZON_TAG is set
+    return {"name": name, "url": f"https://www.amazon.in/s?k={quote_plus(name)}" + (f"&tag={AMAZON_TAG}" if AMAZON_TAG else ""),
+            "sponsored": bool(AMAZON_TAG)}
 
 
 def profile():
@@ -292,10 +309,21 @@ def api_air():
         return jsonify(error=a and a["error"] or f"No official CPCB station reading within {MAX_KM} km of this place right now."), 502
     me, ln = profile(), lang()
     key = f"plan:{a['source']['station'] or a['city']}:{a['aqi']}:{a['window'] and a['window']['text']}:{me}:{ln}"
-    plan = cached(key, 3 * 3600, lambda: safe(lambda: ai_plan(a, me, ln)))
-    return jsonify({**a, "plan": plan or rule_plan(a, me), "ai": bool(plan), "refresh_s": REFRESH_S,
-                    "impact": impact(a, me),
-                    "products": {p: product(p) for p in PLACES} if a["aqi"] > 150 else None})
+    # Never make the live data wait for AI: answer now with built-in tips, let Gemini fill the cache in the
+    # background; the page asks again a few seconds later and swaps in the AI tips.
+    # plan = cached(key, 3 * 3600, lambda: safe(lambda: ai_plan(a, me, ln)))
+    hit = _cache.get(key)
+    plan = hit[1] if hit and time.time() - hit[0] < 3 * 3600 else None
+    if not plan and GEMINI_KEY and key not in _pending:
+        _pending.add(key)
+        def work():
+            cached(key, 3 * 3600, lambda: safe(lambda: ai_plan(a, me, ln)))
+            _pending.discard(key)
+        threading.Thread(target=work, daemon=True).start()
+    return jsonify({**a, "plan": plan or rule_plan(a, me), "ai": bool(plan), "ai_pending": bool(GEMINI_KEY) and not plan,
+                    "refresh_s": REFRESH_S, "impact": impact(a, me),
+                    # purifier / mask suggestions once the air is not "satisfactory" (was > 150)
+                    "products": {p: product(p) for p in PLACES} if a["aqi"] > 100 else None})
 
 
 @app.post("/api/ask")
@@ -341,6 +369,8 @@ def ads_txt():
         abort(404)
     return Response(f"google.com, {ADSENSE_CLIENT.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n", mimetype="text/plain")
 
+
+threading.Thread(target=keep_cpcb_fresh, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(host=env("HOST", "127.0.0.1"), port=int(env("PORT", "5000")), debug=env("FLASK_DEBUG") == "1")
