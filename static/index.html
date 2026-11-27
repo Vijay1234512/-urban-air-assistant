@@ -76,6 +76,10 @@
   .find { display: flex; gap: 6px; max-width: 420px; margin: -4px auto 16px; }
   .find input { flex: 1; min-width: 0; font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255,255,255,.8); color: var(--ink); }
   .find button { padding: 9px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; }
+  /* hide Google Translate's own bar and hover popups; our dropdown drives it */
+  .skiptranslate iframe, .goog-te-banner-frame, #goog-gt-tt, .goog-te-balloon-frame { display: none !important; }
+  body { top: 0 !important; }
+  .goog-text-highlight { background: none !important; box-shadow: none !important; }
   select.pin { font: inherit; font-size: 14px; color: var(--ink); appearance: none; padding-right: 14px; }
   .src a { color: inherit; }
 
@@ -176,7 +180,7 @@
       <button class="pin" data-pin="gps">My location</button>
       <button class="pin" data-pin="28.6139,77.2090" data-name="Delhi">Delhi</button>
       <button class="pin" data-pin="12.9716,77.5946" data-name="Bengaluru">Bengaluru</button>
-      <select class="pin" id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option>
+      <select class="pin notranslate" id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option>
         <option value="bn">বাংলা</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="ta">தமிழ்</option>
         <option value="te">తెలుగు</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option></select>
     </nav>
@@ -255,15 +259,31 @@
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let loc = null, place = "home", air = null, req = 0, timer;
+let loc = null, place = "home", air = null, req = 0, timer, aiTry = 0;
 const NAMES = { kids: "Kids", elderly: "Elderly", asthma: "Asthma", pregnant: "Pregnant", car: "Car", bike: "Bike",
   transit: "Metro / bus", walk: "Walk / cycle", wfh: "Work from home", clean: "Gas / electric", solid: "Wood / coal" };
 let me = { who: [], commute: "", fuel: "" };
 try { me = { ...me, ...JSON.parse(localStorage.getItem("ua-home") || "{}") }; } catch {}
-const P = () => encodeURIComponent(`${me.who.join(",")};${me.commute};${me.fuel}`) + `&l=${$("lang").value}`;
+// AI writes once in English; Google's website translator translates the whole page in the browser (instant, no new AI call).
+// Old way, kept for reference: Gemini rewrote everything per language (2-9 s per switch).
+// const P = () => encodeURIComponent(`${me.who.join(",")};${me.commute};${me.fuel}`) + `&l=${$("lang").value}`;
+const P = () => encodeURIComponent(`${me.who.join(",")};${me.commute};${me.fuel}`);
 let story = null;
-try { $("lang").value = localStorage.getItem("ua-lang") || "en"; } catch {}
-$("lang").onchange = () => { try { localStorage.setItem("ua-lang", $("lang").value); } catch {} $("answer").textContent = $("dayOut").textContent = ""; if (loc) load(); };
+$("lang").value = (document.cookie.match(/googtrans=\/en\/(\w+)/) || [])[1] || "en";
+function setLang(l, tries = 0) {
+  if (l === "en") {  // back to the original page: clear Google's cookie and reload
+    document.cookie = "googtrans=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+    document.cookie = `googtrans=; path=/; domain=${location.hostname}; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    return location.reload();
+  }
+  const c = document.querySelector(".goog-te-combo");
+  if (!c) return tries < 20 && setTimeout(() => setLang(l, tries + 1), 300);  // translator still loading
+  c.value = l; c.dispatchEvent(new Event("change"));
+}
+$("lang").onchange = () => setLang($("lang").value);
+function gtInit() {
+  new google.translate.TranslateElement({ pageLanguage: "en", includedLanguages: "hi,bn,mr,gu,ta,te,kn,ml", autoDisplay: false }, "gt");
+}
 
 async function load() {
   const id = ++req;
@@ -273,7 +293,10 @@ async function load() {
     if (id !== req) return;
     if (!r.ok) throw new Error(a.error || "Live air data is not available right now.");
     $("offline").classList.add("hidden");
-    air = a; render(); clearTimeout(timer); timer = setTimeout(() => !document.hidden && load(), a.refresh_s * 1000);
+    air = a; render(); clearTimeout(timer);
+    // AI tips still being written: ask again soon (data is cached, so this is instant), up to ~30 s
+    aiTry = a.ai_pending && aiTry < 10 ? aiTry + 1 : 0;
+    timer = setTimeout(() => !document.hidden && load(), aiTry ? 3000 : a.refresh_s * 1000);
   } catch (e) {
     if (id !== req) return;
     air = null;
@@ -296,7 +319,7 @@ function render() {
   const a = air, s = document.documentElement.style, src = a.source;
   document.querySelector(".right").classList.remove("hidden");
   s.setProperty("--c1", a.band.bg); s.setProperty("--c2", a.band.deep);
-  if (loc.name === "My location") $("place").textContent = a.city || "Your area";
+  if (loc.name === "My location") $("place").textContent = a.city ? `Near you, ${a.city}` : "Your area";
   $("aqi").textContent = a.aqi;
   $("band").textContent = a.band.label;
   $("msg").textContent = a.plan.summary;
@@ -307,7 +330,8 @@ function render() {
   $("impact").innerHTML = a.impact.map(x => `<div class="imp"><span>${x.icon}</span><div>${esc(x.text)}<small>${esc(x.why)}</small></div></div>`).join("");
   $("fresh").classList.remove("hidden");
   $("fresh").classList.toggle("old", !src.ts || Date.now() / 1000 - src.ts > 75 * 60);
-  $("fresh").querySelector("span").textContent = src.ts ? `Updated ${ago(src.ts)}` : "Estimate (no live station nearby)";
+  // station on the card: each place uses its own nearest CPCB station, so two spots in one city can differ
+  $("fresh").querySelector("span").textContent = `${src.station} station, ${src.km} km · updated ${ago(src.ts)}`;
   $("src").textContent = `CPCB station ${src.station}, ${src.km} km away · official 24-hour average, updated hourly`
     + " · hourly strip is a forecast (Open-Meteo, matched to this station)";
 
@@ -329,7 +353,7 @@ function render() {
 function tips() {
   const a = air, p = a.products && a.products[place];
   const prod = !p ? "" : p.url
-    ? `<a class="sp" href="${esc(p.url)}" target="_blank" rel="sponsored noopener"><span>${esc(p.name)}<small><br>Sponsored · we may earn a commission</small></span><span>Shop</span></a>`
+    ? `<a class="sp" href="${esc(p.url)}" target="_blank" rel="${p.sponsored ? "sponsored " : ""}noopener"><span>🛒 ${esc(p.name)}<small><br>${p.sponsored ? "Sponsored · we may earn a commission" : "Helpful today · compare on Amazon"}</small></span><span>Shop</span></a>`
     : `<div class="sp"><span>Helpful today: ${esc(p.name)}</span></div>`;
   $("tips").innerHTML = a.plan[place].map(x => `<div class="tip"><span>${esc(x.icon)}</span>${esc(x.text)}</div>`).join("") + prod
     + (a.ai ? `<p class="ai">✨ Personalised by Gemini from live data</p>` : "");
@@ -413,7 +437,7 @@ function gps() {
   navigator.geolocation.getCurrentPosition(p => {
     loc = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: "My location" };
     pick("gps"); $("answer").textContent = ""; load();
-  }, fallback, { timeout: 8000 });
+  }, fallback, { timeout: 8000, maximumAge: 600000 }); // reuse a fix from the last 10 min: instant on refresh
 }
 
 window.addEventListener("online", () => loc ? load() : gps());
@@ -423,5 +447,7 @@ if (!navigator.onLine) $("offline").classList.remove("hidden");
 document.addEventListener("visibilitychange", () => !document.hidden && loc && load());
 gps();
 </script>
+<div id="gt" style="display:none"></div>
+<script src="https://translate.google.com/translate_a/element.js?cb=gtInit" async></script>
 </body>
 </html>
