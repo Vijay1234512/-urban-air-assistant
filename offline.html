@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No internet · Urban Air</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F8FAFC; color: #0F172A;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+  .box { max-width: 340px; }
+  .ic { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; background: #F1F5F9; display: grid; place-items: center; }
+  h1 { font-size: 22px; margin: 0 0 8px; } p { color: #64748B; margin: 0 0 20px; }
+  button { font: inherit; font-weight: 600; padding: 12px 28px; border: 0; border-radius: 12px; background: #0F172A; color: #fff; cursor: pointer; }
+</style></head>
+<body><div class="box">
+  <div class="ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M9.9 5.2A15 15 0 0 1 22 8.8M5 12.5a10 10 0 0 1 3.2-2M12.6 9.6A10 10 0 0 1 19 12.5M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg></div>
+  <h1>No internet connection</h1>
+  <p>Urban Air shows live air quality only. Connect to Wi-Fi or mobile data and the page will reload by itself.</p>
+  <button onclick="location.reload()">Try again</button>
+</div>
+<script>addEventListener("online", () => location.reload());</script>
+</body></html>
